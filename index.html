@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1020" />
+<title>圣诞树留言墙</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --gold: #ffd86b;
+    --green: #2fdf75;
+    --ink: #0b1020;
+    --card: rgba(255,255,255,.055);
+    --line: rgba(255,255,255,.1);
+    --muted: #93a3c6;
+  }
+  html, body { min-height: 100%; }
+  body {
+    background: radial-gradient(ellipse at top, #1b2f6b 0%, #0b1020 48%, #05070f 100%);
+    color: #fff;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    padding: 22px 16px 56px;
+    overflow-x: hidden;
+    position: relative;
+  }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .wrap { position: relative; z-index: 1; max-width: 460px; margin: 0 auto; }
+
+  h1 { font-size: 21px; letter-spacing: 1px; text-align: center; }
+  .grad {
+    background: linear-gradient(92deg, #7ee8fa, #ffd36e 55%, #ff9ec0);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 16px;
+    backdrop-filter: blur(6px);
+  }
+  .card h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #e6eeff; }
+  .card h2 span { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+
+  .row { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1; min-width: 0;
+    background: rgba(0,0,0,.28);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 12px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input[type="text"]:focus { border-color: rgba(126,232,250,.55); }
+  input::placeholder { color: #65759a; }
+
+  button {
+    font-family: inherit; cursor: pointer; border: none; color: #fff;
+    transition: transform .12s, opacity .2s, background .2s;
+  }
+  button:active { transform: scale(.97); }
+  .btn {
+    background: linear-gradient(135deg, #2fdf75, #16a34a);
+    color: #05230f;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 11px 18px;
+    border-radius: 11px;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(47,223,117,.25);
+  }
+  .btn:disabled { opacity: .55; cursor: default; box-shadow: none; }
+  .btn.ghost {
+    background: rgba(255,255,255,.09);
+    color: #dbe6ff;
+    box-shadow: none;
+    font-weight: 500;
+  }
+
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 10px; line-height: 1.65; }
+
+  /* 列表 */
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 13px;
+    text-align: left;
+    width: 100%;
+  }
+  .item:active { background: rgba(255,255,255,.09); }
+  .item .nm { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .sm { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .item .right { font-size: 12px; color: var(--gold); white-space: nowrap; }
+  .empty-tip { font-size: 12.5px; color: #6d7c9e; text-align: center; padding: 8px 0; }
+
+  /* 树 */
+  .back {
+    background: none; color: var(--muted); font-size: 13px;
+    padding: 4px 0; margin-bottom: 12px;
+  }
+  .tree-head { text-align: center; }
+  .meta { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+  .badge {
+    font-size: 11.5px; letter-spacing: 1.5px;
+    background: rgba(255,216,107,.13);
+    border: 1px solid rgba(255,216,107,.35);
+    color: var(--gold);
+    padding: 4px 10px; border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+  .copy { background: none; color: #8fb6ff; font-size: 12px; text-decoration: underline; padding: 0; }
+
+  .banner {
+    margin-top: 14px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-align: center;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255,216,107,.1);
+    border: 1px solid rgba(255,216,107,.28);
+    color: #ffe6a3;
+  }
+  .banner.open {
+    background: rgba(47,223,117,.12);
+    border-color: rgba(47,223,117,.32);
+    color: #b6ffd4;
+  }
+
+  .tree-card {
+    margin-top: 6px;
+    padding: 10px 4px 4px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 330px;
+    aspect-ratio: 200 / 230;
+    margin: 0 auto;
+  }
+  .xmas-tree { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .layer { fill: #1f9e57; }
+  .l1 { fill: #2ab86a; } .l2 { fill: #25a95f; } .l3 { fill: #1e9451; }
+  .trunk { fill: #7b4a24; }
+  .star { fill: var(--gold); filter: drop-shadow(0 0 8px rgba(255,216,107,.7)); }
+  .glow { fill: rgba(47,223,117,.18); filter: blur(10px); }
+
+  #ornaments { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .orn {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; padding: 0;
+    pointer-events: auto;
+    animation: pop .34s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  @keyframes pop {
+    from { transform: translate(-50%, -50%) scale(.35); }
+    to { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  .ball {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; line-height: 1;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.5), rgba(255,255,255,.1) 55%, rgba(0,0,0,.32));
+    border: 1.5px solid rgba(255,255,255,.55);
+    box-shadow: 0 0 10px rgba(255,255,255,.28), inset 0 -4px 8px rgba(0,0,0,.3);
+  }
+  .orn.open .ball { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,216,107,.55); }
+  .orn.empty .ball {
+    background: rgba(255,255,255,.06);
+    border: 1.5px dashed rgba(255,255,255,.3);
+    box-shadow: none;
+    color: rgba(255,255,255,.4);
+    font-size: 15px;
+  }
+  .who {
+    font-size: 9.5px; line-height: 1.2;
+    max-width: 54px;
+    color: #eaf2ff;
+    text-shadow: 0 1px 4px rgba(0,0,0,.95);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .pager {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin-top: 12px; font-size: 12.5px; color: var(--muted);
+  }
+  .pager .pg {
+    width: 30px; height: 30px; border-radius: 10px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid var(--line);
+    color: #dce7ff; font-size: 15px; line-height: 1;
+  }
+  .pager .pg:disabled { opacity: .3; }
+  .pager b { color: #fff; font-variant-numeric: tabular-nums; }
+  .pager .cnt { color: #6d7c9e; }
+
+  /* 解锁后的祝福列表 */
+  .readlist { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; text-align: left; }
+  .readhead {
+    font-size: 12px; color: #8ea3cc; letter-spacing: .5px;
+    padding-left: 2px;
+  }
+  .readrow {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .readicon { font-size: 18px; line-height: 1.25; flex: none; }
+  .readbody { flex: 1; min-width: 0; }
+  .readname { font-size: 12.5px; color: var(--gold); font-weight: 600; }
+  .readtext { font-size: 13px; line-height: 1.65; margin-top: 3px; color: #e3ecff; word-break: break-word; }
+
+  /* 图标选择 */
+  .icons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .ic {
+    aspect-ratio: 1; border-radius: 11px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--line);
+    font-size: 19px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ic.sel { border-color: var(--gold); background: rgba(255,216,107,.16); box-shadow: 0 0 12px rgba(255,216,107,.28); }
+
+  textarea {
+    width: 100%; margin-top: 12px;
+    background: rgba(0,0,0,.28);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    color: #fff; font-size: 14px; line-height: 1.6;
+    resize: none; outline: none;
+    font-family: inherit;
+    min-height: 88px;
+  }
+  textarea:focus { border-color: rgba(126,232,250,.55); }
+  .count { text-align: right; font-size: 11px; color: #6d7c9e; margin-top: 6px; }
+
+  .label { font-size: 12.5px; color: #b9c8e8; margin-bottom: 8px; }
+  .gap { height: 12px; }
+
+  /* 弹窗 */
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(3,6,14,.72);
+    backdrop-filter: blur(3px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .modal.show { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    width: 100%; max-width: 320px;
+    background: linear-gradient(180deg, #16224a, #0c1330);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 20px;
+    padding: 22px 20px 18px;
+    text-align: center;
+    transform: translateY(12px) scale(.97);
+    transition: transform .22s;
+  }
+  .modal.show .modal-card { transform: none; }
+  .modal-icon { font-size: 34px; line-height: 1; }
+  .modal-name { margin-top: 10px; font-size: 15px; font-weight: 700; color: #fff; }
+  .modal-body {
+    margin-top: 12px; font-size: 13.5px; line-height: 1.75;
+    color: #d6e2ff; word-break: break-word; white-space: pre-wrap;
+  }
+  .modal-body.locked { color: #ffe6a3; }
+  .modal-time { margin-top: 12px; font-size: 11px; color: #7484a8; }
+  .modal-card .btn { width: 100%; margin-top: 18px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 34px; z-index: 60;
+    transform: translate(-50%, 16px);
+    background: rgba(20,30,55,.96);
+    border: 1px solid rgba(255,255,255,.16);
+    color: #fff; font-size: 13px;
+    padding: 10px 18px; border-radius: 999px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .22s, transform .22s;
+    max-width: 84vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<div class="wrap">
+
+  <!-- ============ 首页 ============ -->
+  <section id="view-home">
+    <h1><span class="grad">🎄 圣诞树留言墙</span></h1>
+    <p class="sub">种一棵属于你的树，把链接发给同学<br />让他们在你的树上挂祝福</p>
+
+    <div class="card">
+      <h2>种一棵树 <span>起个昵称就行</span></h2>
+      <div class="row">
+        <input id="creatorName" type="text" maxlength="20" placeholder="你的昵称，例如：小明" />
+        <button class="btn" id="btnCreate">种树</button>
+      </div>
+      <p class="hint">创建后会显示为「小明的树」，并给你一个 6 位编号，方便别人查找。</p>
+    </div>
+
+    <div class="card">
+      <h2>找别人的树 <span>昵称 / 编号</span></h2>
+      <div class="row">
+        <input id="searchInput" type="text" maxlength="40" placeholder="输入昵称或 6 位编号" />
+        <button class="btn ghost" id="btnSearch">查找</button>
+      </div>
+      <div class="gap"></div>
+      <div class="list" id="searchList"></div>
+    </div>
+
+    <div class="card">
+      <h2>最近种的树</h2>
+      <div class="list" id="recentList"><div class="empty-tip">加载中…</div></div>
+    </div>
+  </section>
+
+  <!-- ============ 树页面 ============ -->
+  <section id="view-tree" hidden>
+    <button class="back" id="btnBack">← 回到首页</button>
+
+    <div class="tree-head">
+      <h1 id="treeTitle"><span class="grad">的树</span></h1>
+      <div class="meta">
+        <span class="badge" id="treeKey">------</span>
+        <button class="copy" id="btnCopy">复制邀请链接</button>
+      </div>
+    </div>
+
+    <div class="banner" id="banner">加载中…</div>
+
+    <div class="tree-card">
+      <div class="stage" id="stage">
+        <svg class="xmas-tree" viewBox="0 0 200 230" aria-hidden="true">
+          <circle class="glow" cx="100" cy="120" r="70"></circle>
+          <polygon class="layer l1" points="100,18 148,86 52,86"></polygon>
+          <polygon class="layer l2" points="100,52 164,138 36,138"></polygon>
+          <polygon class="layer l3" points="100,96 180,196 20,196"></polygon>
+          <rect class="trunk" x="88" y="192" width="24" height="26" rx="5"></rect>
+          <polygon class="star" points="100,4 104,13 114,13 106,19 109,29 100,23 91,29 94,19 86,13 96,13"></polygon>
+        </svg>
+        <div id="ornaments"></div>
+      </div>
+      <div class="pager" id="pager"></div>
+      <div class="readlist" id="readlist" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2>挂一条祝福 <span id="addHint"></span></h2>
+      <div class="label">你的昵称</div>
+      <input id="msgName" type="text" maxlength="20" placeholder="挂件上会显示这个名字" />
+      <div class="label" style="margin-top:14px">选一个小图标</div>
+      <div class="icons" id="iconGrid"></div>
+      <div class="label" style="margin-top:14px">祝福内容</div>
+      <textarea id="msgContent" maxlength="200" placeholder="写点想对 TA 说的话…"></textarea>
+      <div class="count"><span id="charCount">0</span>/200</div>
+      <button class="btn" id="btnSubmit" style="width:100%;margin-top:12px">挂到树上</button>
+      <p class="hint" id="submitHint"></p>
+    </div>
+  </section>
+
+</div>
+
+<!-- 弹窗 -->
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div class="modal-icon" id="modalIcon">🎁</div>
+    <div class="modal-name" id="modalName"></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-time" id="modalTime"></div>
+    <button class="btn ghost" id="modalClose">关闭</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 常量 ---------- */
+  var UNLOCK_AT = new Date('2026-12-24T20:00:00+08:00');
+  var PAGE_SIZE = 10;
+  var ICONS = ['🔴','🟡','⭐','🔔','🎁','❄️','🍬','🧦','🎈','🍭'];
+  // 10 个挂件在树上的位置（相对舞台的百分比）
+  var SLOTS = [
+    { x: 50, y: 21.5 },
+    { x: 36, y: 33.5 }, { x: 64, y: 33.5 },
+    { x: 32, y: 49 }, { x: 50, y: 49 }, { x: 68, y: 49 },
+    { x: 28, y: 70 }, { x: 42, y: 70 }, { x: 58, y: 70 }, { x: 72, y: 70 }
+  ];
+
+  var state = {
+    key: null,
+    data: null,
+    page: 1,
+    icon: ICONS[0],
+    timer: null
+  };
+
+  /* ---------- DOM ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var viewHome = $('view-home');
+  var viewTree = $('view-tree');
+  var searchList = $('searchList');
+  var recentList = $('recentList');
+  var ornaments = $('ornaments');
+  var pager = $('pager');
+
+  /* ---------- 小工具 ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function updateUrl(key) {
+    var url = key ? (location.pathname + '?t=' + encodeURIComponent(key)) : location.pathname;
+    history.pushState({ key: key || null }, '', url);
+  }
+
+  function api(url, opts) {
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return { ok: false, msg: '返回内容异常' }; })
+        .then(function (body) {
+          if (!res.ok) throw new Error(body && body.msg ? body.msg : ('请求失败 ' + res.status));
+          return body;
+        });
+    });
+  }
+
+  /* ---------- 首页：最近种的树 / 搜索 ---------- */
+  function renderTreeList(container, rows, emptyText) {
+    container.innerHTML = '';
+    if (!rows || rows.length === 0) {
+      var tip = document.createElement('div');
+      tip.className = 'empty-tip';
+      tip.textContent = emptyText;
+      container.appendChild(tip);
+      return;
+    }
+    rows.forEach(function (row) {
+      var btn = document.createElement('button');
+      btn.className = 'item';
+      btn.type = 'button';
+
+      var left = document.createElement('div');
+      var nm = document.createElement('div');
+      nm.className = 'nm';
+      nm.textContent = row.name;
+      var sm = document.createElement('div');
+      sm.className = 'sm';
+      sm.textContent = '编号 ' + row.key;
+      left.appendChild(nm);
+      left.appendChild(sm);
+
+      var right = document.createElement('div');
+      right.className = 'right';
+      right.textContent = (row.messageCount || 0) + ' 条祝福';
+
+      btn.appendChild(left);
+      btn.appendChild(right);
+      btn.addEventListener('click', function () { enterTree(row.key); });
+      container.appendChild(btn);
+    });
+  }
+
+  function loadRecent() {
+    api('/api/trees/recent').then(function (data) {
+      renderTreeList(recentList, data.list, '还没有人种树，来当第一个吧');
+    }).catch(function () {
+      renderTreeList(recentList, [], '加载失败，稍后再试');
+    });
+  }
+
+  function doSearch() {
+    var q = ($('searchInput').value || '').trim();
+    if (!q) { toast('先输入昵称或编号'); return; }
+    searchList.innerHTML = '<div class="empty-tip">查找中…</div>';
+    api('/api/trees/search?q=' + encodeURIComponent(q)).then(function (data) {
+      renderTreeList(searchList, data.list, '没找到这棵树，检查一下昵称或编号');
+    }).catch(function (err) {
+      renderTreeList(searchList, [], err.message || '查找失败');
+    });
+  }
+
+  /* ---------- 创建树 ---------- */
+  function createTree() {
+    var name = ($('creatorName').value || '').trim();
+    if (!name) { toast('先填个昵称吧'); $('creatorName').focus(); return; }
+    var btn = $('btnCreate');
+    btn.disabled = true;
+    btn.textContent = '种树中…';
+    api('/api/tree/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ creator_name: name })
+    }).then(function (data) {
+      localStorage.setItem('xmas_name', name);
+      toast('树种好了，把链接发给同学吧');
+      enterTree(data.tree.key);
+    }).catch(function (err) {
+      toast(err.message || '创建失败');
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '种树';
+    });
+  }
+
+  /* ---------- 进入某棵树 ---------- */
+  function enterTree(key, page, push) {
+    if (push !== false) updateUrl(key);
+    viewHome.hidden = true;
+    viewTree.hidden = false;
+    window.scrollTo(0, 0);
+    loadTree(key, page || 1);
+  }
+
+  function goHome(push) {
+    if (push !== false) updateUrl(null);
+    state.key = null;
+    stopCountdown();
+    viewTree.hidden = true;
+    viewHome.hidden = false;
+    window.scrollTo(0, 0);
+    loadRecent();
+  }
+
+  function loadTree(key, page) {
+    api('/api/tree/' + encodeURIComponent(key) + '/messages?page=' + (page || 1))
+      .then(function (data) {
+        state.key = key;
+        state.data = data;
+        state.page = data.page;
+        renderTree();
+        startCountdown();
+      })
+      .catch(function (err) {
+        toast(err.message || '打不开这棵树');
+        goHome();
+      });
+  }
+
+  /* ---------- 渲染树 ---------- */
+  function renderTree() {
+    var d = state.data;
+    if (!d) return;
+
+    $('treeTitle').textContent = '';
+    var span = document.createElement('span');
+    span.className = 'grad';
+    span.textContent = d.tree.name;
+    $('treeTitle').appendChild(span);
+
+    $('treeKey').textContent = '编号 ' + d.tree.key;
+    $('addHint').textContent = '第 ' + d.total + ' 条之后就轮到你了';
+
+    renderOrnaments();
+    renderPager();
+    renderReadList();
+    updateBanner();
+    updateAddFormHint();
+
+    $('msgName').value = localStorage.getItem('xmas_name') || '';
+  }
+
+  function renderOrnaments() {
+    var d = state.data;
+    ornaments.innerHTML = '';
+
+    for (var i = 0; i < PAGE_SIZE; i++) {
+      var slot = SLOTS[i];
+      var msg = d.list[i];
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'orn' + (msg ? (d.unlocked ? ' open' : '') : ' empty');
+      el.style.left = slot.x + '%';
+      el.style.top = slot.y + '%';
+      el.style.animationDelay = (i * 0.03) + 's';
+
+      var ball = document.createElement('span');
+      ball.className = 'ball';
+      ball.textContent = msg ? (msg.icon || ICONS[0]) : '＋';
+
+      var who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = msg ? (msg.name || '匿名') : '';
+
+      el.appendChild(ball);
+      if (msg) el.appendChild(who);
+
+      (function (m) {
+        el.addEventListener('click', function () {
+          if (!m) {
+            document.getElementById('msgContent').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+          openMessage(m, d.unlocked);
+        });
+      })(msg);
+
+      ornaments.appendChild(el);
+    }
+  }
+
+  function renderPager() {
+    var d = state.data;
+    pager.innerHTML = '';
+    if (d.totalPages <= 1) {
+      var only = document.createElement('span');
+      only.className = 'cnt';
+      only.textContent = '共 ' + d.total + ' 条祝福';
+      pager.appendChild(only);
+      return;
+    }
+
+    var prev = document.createElement('button');
+    prev.className = 'pg';
+    prev.type = 'button';
+    prev.textContent = '‹';
+    prev.disabled = d.page <= 1;
+    prev.addEventListener('click', function () {
+      if (d.page > 1) loadTree(state.key, d.page - 1);
+    });
+
+    var info = document.createElement('span');
+    info.innerHTML = '第 <b>' + d.page + '</b> / ' + d.totalPages + ' 页';
+
+    var next = document.createElement('button');
+    next.className = 'pg';
+    next.type = 'button';
+    next.textContent = '›';
+    next.disabled = d.page >= d.totalPages;
+    next.addEventListener('click', function () {
+      if (d.page < d.totalPages) loadTree(state.key, d.page + 1);
+    });
+
+    var cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    cnt.textContent = '共 ' + d.total + ' 条';
+
+    pager.appendChild(prev);
+    pager.appendChild(info);
+    pager.appendChild(next);
+    pager.appendChild(cnt);
+  }
+
+  /* ---------- 解锁后的祝福列表 ---------- */
+  function renderReadList() {
+    var box = $('readlist');
+    var d = state.data;
+    box.innerHTML = '';
+    if (!d || !d.unlocked || d.list.length === 0) { box.hidden = true; return; }
+    box.hidden = false;
+
+    var head = document.createElement('div');
+    head.className = 'readhead';
+    head.textContent = '本页 ' + d.list.length + ' 条祝福';
+    box.appendChild(head);
+
+    d.list.forEach(function (m) {
+      var row = document.createElement('div');
+      row.className = 'readrow';
+
+      var ic = document.createElement('span');
+      ic.className = 'readicon';
+      ic.textContent = m.icon || ICONS[0];
+
+      var body = document.createElement('div');
+      body.className = 'readbody';
+
+      var nm = document.createElement('div');
+      nm.className = 'readname';
+      nm.textContent = m.name || '匿名';
+
+      var ct = document.createElement('div');
+      ct.className = 'readtext';
+      ct.textContent = m.content || '';
+
+      body.appendChild(nm);
+      body.appendChild(ct);
+      row.appendChild(ic);
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- 解锁横幅 + 倒计时 ---------- */
+  function stopCountdown() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    updateBanner();
+    state.timer = setInterval(function () {
+      var before = state.data && state.data.unlocked;
+      updateBanner();
+      // 到点自动刷新，内容立刻出现
+      if (state.data && !before && Date.now() >= UNLOCK_AT.getTime()) {
+        loadTree(state.key, state.page);
+      }
+    }, 1000);
+  }
+
+  function updateBanner() {
+    var el = $('banner');
+    if (!state.data) return;
+
+    if (isUnlockedNow()) {
+      el.classList.add('open');
+      el.textContent = '🔓 已解锁，所有祝福内容都可以看了';
+      return;
+    }
+
+    el.classList.remove('open');
+    var left = UNLOCK_AT.getTime() - Date.now();
+    var sec = Math.floor(left / 1000);
+    var days = Math.floor(sec / 86400);
+    var hours = Math.floor((sec % 86400) / 3600);
+    var mins = Math.floor((sec % 3600) / 60);
+    var secs = sec % 60;
+
+    el.textContent = '🔒 现在只能看到昵称和小图标 · 正文将于 12月24日 20:00 解锁 · 还剩 '
+      + days + ' 天 ' + hours + ' 小时 ' + pad2(mins) + ' 分 ' + pad2(secs) + ' 秒';
+  }
+
+  function isUnlockedNow() {
+    if (state.data && typeof state.data.unlocked === 'boolean') return state.data.unlocked;
+    return Date.now() >= UNLOCK_AT.getTime();
+  }
+
+  function updateAddFormHint() {
+    var hint = $('submitHint');
+    if (isUnlockedNow()) {
+      hint.textContent = '留言挂上后会立即显示昵称、图标和正文。';
+    } else {
+      hint.textContent = '现在是锁定期：留言挂上后只有昵称和小图标可见，正文会在 12月24日 20:00 统一解锁。';
+    }
+  }
+
+  /* ---------- 留言弹窗 ---------- */
+  function openMessage(msg, unlocked) {
+    $('modalIcon').textContent = msg.icon || ICONS[0];
+    $('modalName').textContent = msg.name || '匿名';
+
+    var body = $('modalBody');
+    body.textContent = unlocked
+      ? msg.content
+      : '这条祝福已经挂上树了，正文会在 12月24日 20:00 解锁后显示 🎄';
+    body.classList.toggle('locked', !unlocked);
+
+    $('modalTime').textContent = msg.createTime ? '挂在 ' + fmtTime(msg.createTime) : '';
+    $('modal').classList.add('show');
+  }
+
+  function closeModal() {
+    $('modal').classList.remove('show');
+  }
+
+  /* ---------- 提交留言 ---------- */
+  function buildIconGrid() {
+    var grid = $('iconGrid');
+    grid.innerHTML = '';
+    ICONS.forEach(function (ic, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ic' + (idx === 0 ? ' sel' : '');
+      b.textContent = ic;
+      b.addEventListener('click', function () {
+        state.icon = ic;
+        Array.prototype.forEach.call(grid.children, function (c) { c.classList.remove('sel'); });
+        b.classList.add('sel');
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  function submitMessage() {
+    var d = state.data;
+    if (!d) return;
+    var name = ($('msgName').value || '').trim();
+    var content = ($('msgContent').value || '').trim();
+
+    if (!name) { toast('先写个昵称，挂件上要显示的'); $('msgName').focus(); return; }
+    if (!content) { toast('祝福内容还没写呢'); $('msgContent').focus(); return; }
+
+    var btn = $('btnSubmit');
+    btn.disabled = true;
+    btn.textContent = '挂上去…';
+
+    api('/api/tree/' + encodeURIComponent(state.key) + '/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, content: content, icon: state.icon })
+    }).then(function (res) {
+      localStorage.setItem('xmas_name', name);
+      $('msgContent').value = '';
+      $('charCount').textContent = '0';
+      toast('挂好了！');
+      // 跳到最后一页，看到自己的挂件
+      loadTree(state.key, res.totalPages);
+    }).catch(function (err) {
+      toast(err.message || '提交失败');
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '挂到树上';
+    });
+  }
+
+  /* ---------- 复制链接 ---------- */
+  function copyLink() {
+    var url = location.origin + location.pathname + '?t=' + state.key;
+    var done = function () { toast('链接已复制，发给同学吧'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { toast(url); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast(url); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  /* ---------- 雪花 ---------- */
+  (function snow() {
+    var cv = $('snow');
+    var ctx = cv.getContext('2d');
+    var flakes = [];
+    var W = 0, H = 0;
+
+    function resize() {
+      W = cv.width = window.innerWidth;
+      H = cv.height = window.innerHeight;
+      flakes = [];
+      var count = Math.min(90, Math.round(W / 9));
+      for (var i = 0; i < count; i++) {
+        flakes.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 1.8 + 0.5,
+          sp: Math.random() * 0.5 + 0.25,
+          dx: (Math.random() - 0.5) * 0.35,
+          a: Math.random() * 0.5 + 0.28
+        });
+      }
+    }
+
+    function tick() {
+      ctx.clearRect(0, 0, W, H);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.y += f.sp;
+        f.x += f.dx;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        if (f.x > W + 4) f.x = -4;
+        if (f.x < -4) f.x = W + 4;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+        ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    tick();
+  })();
+
+  /* ---------- 事件绑定 ---------- */
+  $('btnCreate').addEventListener('click', createTree);
+  $('creatorName').addEventListener('keydown', function (e) { if (e.key === 'Enter') createTree(); });
+  $('btnSearch').addEventListener('click', doSearch);
+  $('searchInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
+  $('btnBack').addEventListener('click', function () { goHome(); });
+  $('btnCopy').addEventListener('click', copyLink);
+  $('btnSubmit').addEventListener('click', submitMessage);
+  $('modalClose').addEventListener('click', closeModal);
+  $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+  $('msgContent').addEventListener('input', function () {
+    $('charCount').textContent = String($('msgContent').value.length);
+  });
+
+  window.addEventListener('popstate', function (e) {
+    var key = new URLSearchParams(location.search).get('t');
+    if (key) enterTree(key, 1, false);
+    else goHome(false);
+  });
+
+  /* ---------- 启动 ---------- */
+  buildIconGrid();
+  (function boot() {
+    var key = new URLSearchParams(location.search).get('t');
+    if (key) {
+      enterTree(key, 1, false);
+    } else {
+      loadRecent();
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# 所有 /api/* 交给函数处理，其余走 CDN 静态文件
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# 直接用 /t/编号 这种链接打开也能回到首页
+[[redirects]]
+  from = "/t/*"
+  to = "/index.html"
+  status = 200
